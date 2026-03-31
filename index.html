@@ -1,0 +1,155 @@
+ <!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mr. Genius: The Infinite Galaxy 🌌🎖️</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@900&display=swap" rel="stylesheet">
+    <style>
+        body { margin: 0; background: radial-gradient(circle, #020617 0%, #0a0a2a 100%); color: white; font-family: 'Cairo', sans-serif; overflow: hidden; height: 100vh; position: relative; }
+        .stars-container { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+        .star { position: absolute; background: white; border-radius: 50%; animation: twinkle 3s infinite; }
+        @keyframes twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }
+        .main-container { display: flex; flex-direction: column; height: 100vh; padding: 10px; justify-content: space-between; position: relative; z-index: 10; }
+        .target-box { background: rgba(255,255,255,0.05); border: 6px solid #fb923c; border-radius: 3rem; padding: 25px; box-shadow: 0 0 50px rgba(251,146,60,0.5); position: relative; min-height: 160px; display: flex; align-items: center; justify-content: center; transition: 0.5s; }
+        #play-area { display: flex; gap: 15px; justify-content: center; align-items: flex-end; min-height: 180px; }
+        .unit-btn { display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: 0.3s; position: relative; filter: drop-shadow(0 0 15px rgba(56, 189, 248, 0.6)); }
+        .unit-icon { font-size: 4.5rem; }
+        .unit-val { background: #fb923c; padding: 2px 12px; border-radius: 10px; font-weight: 900; border: 2px solid white; position: absolute; bottom: -10px; z-index: 5; }
+        #wall-of-fame { position: absolute; top: 10px; left: 10px; background: linear-gradient(135deg, #fb923c 0%, #b91c1c 100%); border-radius: 20px; padding: 8px 12px; border: 2px solid #fcd34d; display: flex; align-items: center; gap: 8px; z-index: 50; }
+        #admin-panel { background: #1e293b; padding: 20px; border-radius: 25px 25px 0 0; position: fixed; bottom: 0; left: 0; right: 0; z-index: 200; border-top: 5px solid #fb923c; display: none; }
+        .control-btn { background: #fb923c; color: white; border-radius: 12px; width: 45px; height: 45px; position: fixed; bottom: 15px; right: 15px; z-index: 210; opacity: 0.2; }
+    </style>
+</head>
+<body>
+    <button class="control-btn" onclick="toggleAdmin()">⚙️</button>
+    <div class="stars-container" id="stars-area"></div>
+
+    <div id="wall-of-fame" dir="rtl">
+        <span class="text-2xl">👑</span>
+        <div class="flex flex-col">
+            <span class="text-[10px] text-white/80">بأمر البروفيسور مصطفى:</span>
+            <span id="fame-name" class="text-xs font-bold text-yellow-300">بطل الأكاديمية</span>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="flex justify-end gap-2 mt-2 px-3">
+            <div id="tab1" class="px-3 py-1 bg-orange-500 rounded-lg text-xs opacity-20">L1 🚀</div>
+            <div id="tab2" class="px-3 py-1 bg-emerald-500 rounded-lg text-xs opacity-20">L2 ✈️</div>
+            <div id="tab3" class="px-3 py-1 bg-purple-500 rounded-lg text-xs opacity-20">L3 🛸</div>
+        </div>
+
+        <div class="text-center px-4">
+            <div class="target-box" id="p-box">
+                <div class="flex flex-col items-center">
+                    <p id="feedback" class="text-yellow-400 text-sm font-bold mb-2 h-4 animate-bounce"></p>
+                    <p class="text-5xl md:text-7xl font-black italic" id="q-text">انطلق!</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="play-area"></div>
+
+        <div class="flex flex-col items-center mb-6">
+            <div class="bg-white/10 px-6 py-1 rounded-2xl font-bold text-xs mb-1 border border-white/20">الرتبة: <span id="rank-label" class="text-yellow-400">جندي</span></div>
+            <div class="text-8xl transition-all duration-500" id="bot-emoji">🤖</div>
+        </div>
+    </div>
+
+    <div id="admin-panel" dir="rtl">
+        <div class="p-4">
+            <span class="font-black text-orange-400 block mb-2">تتويج بطل اليوم:</span>
+            <input id="hero-input" class="w-full p-2 bg-slate-900 border rounded mb-4" placeholder="اسم البطل">
+            <button onclick="applySettings()" class="w-full bg-orange-600 py-3 rounded-xl font-black">تحديث الأكاديمية 🔄</button>
+        </div>
+    </div>
+
+    <script>
+        const sfxWin = 'https://www.myinstants.com/media/sounds/level-up-bonus_JSD7pE6.mp3';
+        const sfxLaunch = 'https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3';
+        const sfxError = 'https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3';
+        const cheers = ["ممتاز يا بطل!", "عبقري!", "ذكاء خارق!", "أحسنت!", "مذهل!", "فخر الأكاديمية!"];
+
+        let score = 0, curLvl = 1, busy = false;
+        let currentProb = {};
+
+        function createStars() {
+            const area = document.getElementById('stars-area');
+            for(let i=0; i<150; i++) {
+                const s = document.createElement('div'); s.className = 'star';
+                s.style.width = s.style.height = (Math.random() * 3 + 1) + "px";
+                s.style.top = (Math.random() * 100) + "%"; s.style.left = (Math.random() * 100) + "%";
+                s.style.animationDelay = (Math.random() * 3) + "s"; area.appendChild(s);
+            }
+        }
+
+        function toggleAdmin() { const p = document.getElementById('admin-panel'); p.style.display = (p.style.display==='block')?'none':'block'; }
+        function applySettings() { const h = document.getElementById('hero-input').value; if(h) document.getElementById('fame-name').innerText = h; toggleAdmin(); }
+
+        function generateProblem() {
+            let a, b, op, c, o1, o2;
+            if(curLvl === 1) { 
+                a = Math.floor(Math.random()*15)+1; b = Math.floor(Math.random()*15)+1; op = '+'; c = a + b; 
+            } else if(curLvl === 2) { 
+                a = Math.floor(Math.random()*10)+2; b = Math.floor(Math.random()*10)+2; op = '×'; c = a * b; 
+            } else { 
+                b = Math.floor(Math.random()*9)+2; c = Math.floor(Math.random()*10)+2; a = b * c; op = '÷'; 
+            }
+            o1 = c + (Math.floor(Math.random()*5)+1); o2 = c - (Math.floor(Math.random()*4)+1);
+            if(o2 < 0) o2 = c + 7;
+            currentProb = { q: `${a}${op}${b}`, c: c, o: [o1, o2], icon: curLvl==1?"🚀":curLvl==2?"✈️":"🛸", color: curLvl==1?"#fb923c":curLvl==2?"#10b981":"#a78bfa" };
+        }
+
+        function start() {
+            busy = false; generateProblem();
+            const p = currentProb;
+            for(let i=1; i<=3; i++) document.getElementById('tab'+i).style.opacity = (curLvl===i)?"1":"0.2";
+            document.getElementById('p-box').style.borderColor = p.color;
+            document.getElementById('q-text').innerHTML = `${p.q} = <span id="gap" style="color:${p.color}">?</span>`;
+            
+            const area = document.getElementById('play-area'); area.innerHTML = "";
+            [p.c, ...p.o].sort(()=>Math.random()-0.5).forEach(num => {
+                const b = document.createElement('div'); b.className="unit-btn";
+                b.innerHTML=`<div class="unit-icon">${p.icon}</div><div class="unit-val" style="background:${p.color}">${num}</div>`;
+                b.onclick=()=>{ if(!busy) (num===p.c)?launch(b,num):playSfx(sfxError); };
+                area.appendChild(b);
+            });
+        }
+
+        function launch(el, val) {
+            busy = true; playSfx(sfxLaunch);
+            const target = document.getElementById('gap').getBoundingClientRect();
+            const rect = el.getBoundingClientRect();
+            const f = document.createElement('div'); f.style.position="fixed"; f.style.fontSize="5rem"; f.style.zIndex="100"; f.style.transition="0.6s"; f.innerHTML=currentProb.icon;
+            f.style.left=rect.left+"px"; f.style.top=rect.top+"px"; document.body.appendChild(f);
+            el.style.opacity="0";
+            setTimeout(()=>{ f.style.left=target.left+"px"; f.style.top=target.top+"px"; f.style.transform="scale(0.5)"; },50);
+            setTimeout(()=>{
+                f.remove(); playSfx(sfxWin);
+                document.getElementById('gap').innerText=val;
+                document.getElementById('feedback').innerText = cheers[Math.floor(Math.random()*cheers.length)];
+                score++; updateRank();
+                confetti({particleCount:150, spread:70, origin:{y:0.4}});
+                setTimeout(()=>{ 
+                    document.getElementById('feedback').innerText = "";
+                    if(score % 3 === 0) { curLvl = curLvl < 3 ? curLvl + 1 : 1; }
+                    start(); 
+                },2000);
+            },650);
+        }
+
+        function updateRank() {
+            const l = document.getElementById('rank-label'), e = document.getElementById('bot-emoji');
+            if(score>=12) { l.innerText="مشير 🎖️"; e.innerText="🎖️"; }
+            else if(score>=8) { l.innerText="جنرال 👑"; e.innerText="👑"; }
+            else if(score>=4) { l.innerText="قائد 👮"; e.innerText="👮"; }
+        }
+
+        function playSfx(url) { new Audio(url).play().catch(()=>{}); }
+        window.onload = ()=>{ createStars(); start(); };
+    </script>
+</body>
+</html>
